@@ -1,11 +1,7 @@
 import bpy
 
 from . import utilities_color
-from . import utilities_ui
-from .settings import tt_settings, prefs
-
-
-gamma = 2.2
+from .settings import tt_settings
 
 
 class op(bpy.types.Operator):
@@ -66,29 +62,9 @@ def assign_color(self, context, index):
 			bpy.ops.object.material_slot_assign()
 
 		else:  # mode == VERTEXCOLORS
-			color = utilities_color.get_color(index).copy()
-			if prefs().bool_color_id_vertex_color_gamma:
-				# Fix Gamma
-				color[0] = pow(color[0], 1/gamma)
-				color[1] = pow(color[1], 1/gamma)
-				color[2] = pow(color[2], 1/gamma)
-
-			# Manage Vertex Color layer
-			context_override = utilities_ui.GetContextView3D()
-			if not context_override:
-				self.report({'ERROR_INVALID_INPUT'}, "This tool requires an available View3D view.")
-				return {'CANCELLED'}
-			if 'TexTools_colorID' not in obj.data.vertex_colors:
-				obj.data.vertex_colors.new(name='TexTools_colorID')
-			obj.data.vertex_colors['TexTools_colorID'].active = True
-
-			# Paint
-			bpy.ops.object.mode_set(mode='VERTEX_PAINT')
-			bpy.context.tool_settings.vertex_paint.brush.color = color
-			bpy.context.object.data.use_paint_mask = True
-			with bpy.context.temp_override(**context_override):
-				bpy.ops.paint.vertex_color_set()
-			bpy.context.object.data.use_paint_mask = False
+			bpy.ops.object.mode_set(mode='OBJECT')
+			polygons = [p for p in obj.data.polygons if p.select and not p.hide]
+			utilities_color.fill_vertex_color(obj.data, polygons, utilities_color.get_vertex_color(index))
 
 	# restore mode
 	bpy.ops.object.mode_set(mode='OBJECT')
