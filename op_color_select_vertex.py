@@ -50,14 +50,7 @@ def select_color(self, context, index):
 	colors = obj.data.vertex_colors.active.data
 	selected_polygons = list(filter(lambda p: p.select, obj.data.polygons))
 
-	target_color = utilities_color.get_color(index).copy()
-
-	# op_color_assign attempts to fix the gamma. So we need to do the same here
-	# so we can match what was assigned
-	gamma = 2.2
-	target_color[0] = pow(target_color[0],1/gamma)
-	target_color[1] = pow(target_color[1],1/gamma)
-	target_color[2] = pow(target_color[2],1/gamma)
+	target_color = Color(utilities_color.get_vertex_color(index))
 
 	# Due the averaging color calculation we need to have a threshold.
 	# Depending on the colors this might need to be adjusted by the user

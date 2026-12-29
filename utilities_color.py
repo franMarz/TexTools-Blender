@@ -1,10 +1,11 @@
 import bpy
 import bmesh
 from mathutils import Color
-from .settings import tt_settings
+from .settings import tt_settings, prefs
 
 material_prefix = "TT_color_"
 gamma = 2.2
+vertex_color_layer = 'TexTools_colorID'
 
 
 def assign_slot(obj, index):
@@ -56,6 +57,27 @@ def get_color(index):
 	if index < tt_settings().color_ID_count:
 		return getattr(tt_settings(), f"color_ID_color_{index}")
 	return 0, 0, 0  # Default return (Black)
+
+
+def get_vertex_color(index):
+	# Palette color as it is stored in the vertex color layer
+	color = get_color(index)
+	if prefs().bool_color_id_vertex_color_gamma:
+		return tuple(pow(c, 1/gamma) for c in color)
+	return tuple(color)
+
+
+def fill_vertex_color(mesh, polygons, color):
+	# Written straight to the layer, in Object Mode. The Set Vertex Colors operator paints with the brush color or with
+	# the unified color depending on the user settings, and the meaning of those values changed in Blender 5.0
+	if vertex_color_layer not in mesh.vertex_colors:
+		mesh.vertex_colors.new(name=vertex_color_layer)
+	layer = mesh.vertex_colors[vertex_color_layer]
+	layer.active = True
+	for polygon in polygons:
+		for i in polygon.loop_indices:
+			layer.data[i].color = safe_color(color)
+	mesh.update()
 
 
 def set_color(index, color):
