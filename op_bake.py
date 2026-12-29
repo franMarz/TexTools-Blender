@@ -278,6 +278,7 @@ def bake(self, mode, size, bake_force, sampling_scale, circular_report, color_re
 	# Create dictionaries to remember original and temporary -copied- materials used in the baked objects
 	previous_materials = {}
 	copied_materials = {}
+	copied_node_groups = []
 	# Container to save existing UDIM tile names of each set
 	tiles = []
 
@@ -297,6 +298,7 @@ def bake(self, mode, size, bake_force, sampling_scale, circular_report, color_re
 			if mtl is not None:
 				if mtl not in copied_materials:
 					mat_copied = mtl.copy()
+					copy_bsdf_node_groups(mat_copied, copied_node_groups)
 					obj.data.materials[i] = mat_copied
 					copied_materials[mtl.name] = mat_copied.name
 				else:
@@ -579,6 +581,9 @@ def bake(self, mode, size, bake_force, sampling_scale, circular_report, color_re
 		for mtl in copied_materials.values():
 			bpy.data.materials.remove(bpy.data.materials[mtl], do_unlink=True)
 
+		for node_group in copied_node_groups:
+			bpy.data.node_groups.remove(node_group, do_unlink=True)
+
 		if "TT_bake_node" in bpy.data.materials:
 			bpy.data.materials.remove(bpy.data.materials["TT_bake_node"], do_unlink=True)
 
@@ -856,6 +861,18 @@ def setup_image_bake_node(obj, bakeReadyMaterials, image_name, previous_image_na
 						assign_node(slot.material.node_tree)
 					
 					bakeReadyMaterials.append(slot.material.name)
+
+
+def copy_bsdf_node_groups(material, copied_node_groups):
+	# A copied material still shares its node groups with the original one, and relink_nodes and channel_ignore edit
+	# the Principled BSDF inside of them. Give the copy its own groups so the originals are not changed by the bake
+	if not material.node_tree:
+		return
+	for node in material.node_tree.nodes:
+		if node.bl_idname == "ShaderNodeGroup" and node.node_tree:
+			if any(n.bl_idname == "ShaderNodeBsdfPrincipled" for n in node.node_tree.nodes):
+				node.node_tree = node.node_tree.copy()
+				copied_node_groups.append(node.node_tree)
 
 
 def relink_nodes(mode, material):
